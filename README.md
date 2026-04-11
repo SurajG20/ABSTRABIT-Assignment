@@ -1,36 +1,77 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bookmark Manager
 
-## Getting Started
+Next.js (App Router) + Tailwind CSS + Supabase: Google OAuth only, private bookmarks enforced with Row Level Security, and cross-tab updates via Supabase Realtime.
 
-First, run the development server:
+**Live app:** add your production URL after deploying to Vercel, e.g. `https://your-project.vercel.app`
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+**Loom walkthrough:** [add your Loom link here]
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Local development
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Create a Supabase project and run the SQL in [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql) once (SQL Editor or `supabase db push`). If `alter publication supabase_realtime add table` errors because the table is already in the publication, skip that line.
+2. Copy [`.env.example`](.env.example) to `.env.local` and fill in `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+3. `npm install` then `npm run dev` and open `http://localhost:3000`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Supabase: Google OAuth
 
-## Learn More
+1. In **Authentication → Providers**, enable **Google** and paste the Client ID and Client Secret from Google Cloud Console (APIs & Services → Credentials → OAuth 2.0 Client ID, type **Web application**).
+2. In Google Cloud, add **Authorized redirect URIs** exactly as Supabase shows (Supabase dashboard → Authentication → Google → callback URL).
+3. Under **Authentication → URL Configuration**, set **Site URL** to your primary origin (e.g. production Vercel URL).
+4. Add **Redirect URLs** for every environment you use, for example:
+   - `http://localhost:3000/**`
+   - `https://<your-project>.vercel.app/**`
+   - Preview deployments: either add each preview URL or use a stable preview domain if you use one.
 
-To learn more about Next.js, take a look at the following resources:
+This app sends users to `/auth/callback?next=/bookmarks` after Google so the session cookies are set server-side via `exchangeCodeForSession`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Row Level Security (RLS)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+All policies are in [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql).
 
-## Deploy on Vercel
+| Policy | Command | Rule |
+|--------|---------|------|
+| `bookmarks_select_own` | SELECT | `auth.uid() = user_id` |
+| `bookmarks_insert_own` | INSERT | `with check (auth.uid() = user_id)` |
+| `bookmarks_delete_own` | DELETE | `using (auth.uid() = user_id)` |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**Why this is correct:** PostgreSQL applies RLS to every query using the JWT from the request. `auth.uid()` is the signed-in user’s id. Another user’s JWT cannot satisfy `auth.uid() = user_id` for your rows, so reads and deletes are impossible across accounts even if someone bypasses the UI. The insert policy stops clients from forging `user_id` for someone else.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Realtime sync
+
+- The `bookmarks` table is added to the `supabase_realtime` publication in the migration so `postgres_changes` events are emitted.
+- The client subscribes in [`src/components/bookmarks/BookmarksClient.tsx`](src/components/bookmarks/BookmarksClient.tsx) with:
+
+  - `supabase.channel(\`bookmarks:${userId}\`)`
+  - `.on('postgres_changes', { event: '*', schema: 'public', table: 'bookmarks', filter: \`user_id=eq.${userId}\` }, handler)`
+  - `.subscribe()`
+
+- **Cleanup:** the `useEffect` that registers the channel returns a teardown that runs `supabase.removeChannel(channel)` so navigations and Strict Mode remounts do not leak sockets.
+- Handlers merge `INSERT`/`UPDATE` into local state and remove rows on `DELETE`, so a second tab updates immediately without refresh. RLS still applies: you only receive events for rows you are allowed to see.
+
+## Bonus feature: search
+
+A single **search** field filters the list by **title or URL** (client-side). It makes a growing list usable without adding another table, and it composes cleanly with Realtime because new rows flow into state and the filter updates immediately.
+
+## Deployment (Vercel + GitHub)
+
+1. Push this repo to a **public** GitHub repository.
+2. Import the repo in Vercel (framework: Next.js defaults).
+3. Set **Environment Variables** in Vercel: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (same values as Supabase project settings → API).
+4. Redeploy, then add your production (and preview, if needed) URLs to Supabase **Redirect URLs** so OAuth completes on Vercel.
+
+## Problems encountered and fixes
+
+- **Invalid npm package name from folder name:** `create-next-app .` can fail if the parent directory name is not URL-safe. **Fix:** scaffold in a valid subfolder name, then move files to the workspace root and rename the package in `package.json`.
+- **OAuth on production behind proxies:** the auth callback uses `x-forwarded-host` in production so redirects land on the public HTTPS host instead of an internal origin when applicable.
+- **Session refresh:** [`src/proxy.ts`](src/proxy.ts) (Next.js 16 `proxy` convention) runs the Supabase SSR `updateSession` helper so cookies stay fresh between requests.
+
+## One thing to improve with more time
+
+**Editable bookmarks and tags/folders** — rename links, fix typos, and organize into collections without re-adding rows. That would need extra columns or tables, new RLS policies, and UI for editing with the same polish as add/delete.
+
+## Tech stack
+
+- Next.js 16 (App Router), React 19, TypeScript
+- Tailwind CSS v4
+- Supabase (Auth, Postgres, Realtime)
+- Deploy: Vercel
