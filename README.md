@@ -1,6 +1,6 @@
-# Bookmark Manager
+# Smart Bookmark
 
-Next.js (App Router) + Tailwind CSS + Supabase: Google OAuth only, private bookmarks enforced with Row Level Security, and cross-tab updates via Supabase Realtime.
+Next.js (App Router) + Tailwind CSS + Supabase: Google OAuth only, private bookmarks enforced with Row Level Security, and cross-tab updates via Supabase Realtime. UI is a light, dashboard-style experience (stats, sticky header, card grid, favicons).
 
 **Live app:** add your production URL after deploying to Vercel, e.g. `https://your-project.vercel.app`
 
@@ -46,11 +46,17 @@ All policies are in [`supabase/migrations/001_init.sql`](supabase/migrations/001
   - `.subscribe()`
 
 - **Cleanup:** the `useEffect` that registers the channel returns a teardown that runs `supabase.removeChannel(channel)` so navigations and Strict Mode remounts do not leak sockets.
-- Handlers merge `INSERT`/`UPDATE` into local state and remove rows on `DELETE`, so a second tab updates immediately without refresh. RLS still applies: you only receive events for rows you are allowed to see.
+- **Same-tab updates:** after a successful insert, the app merges the row returned from `.select()` so the list updates immediately even if Realtime is slow.
+- **Cross-tab:** the client subscribes without a `filter` clause so delivery does not depend on filter parsing; RLS still restricts events to the signed-in user’s rows.
+- If another tab never updates, confirm in Supabase **Database → Publications** (or Replication) that `bookmarks` is part of `supabase_realtime`, matching [`001_init.sql`](supabase/migrations/001_init.sql).
 
-## Bonus feature: search
+## Bonus features (product polish)
 
-A single **search** field filters the list by **title or URL** (client-side). It makes a growing list usable without adding another table, and it composes cleanly with Realtime because new rows flow into state and the filter updates immediately.
+1. **Search** — Header search filters by **title or URL** (client-side) and stays in sync as Realtime adds or removes rows.
+
+2. **Auto title suggestion** — When the **title field is empty** and the user leaves the **URL** field (`onBlur`), the app calls [`src/app/api/link-preview/route.ts`](src/app/api/link-preview/route.ts). The server fetches the page (with timeouts, size limits, and blocked private/loopback hosts to reduce SSRF risk) and returns a title from `og:title`, `twitter:title`, or `<title>`. This mimics “smart paste” behavior without storing extra metadata in the database.
+
+3. **Favicons + copy link** — Each card shows a favicon via Google’s favicon service from the bookmark hostname, plus a **Copy link** action with a small toast for feedback.
 
 ## Deployment (Vercel + GitHub)
 

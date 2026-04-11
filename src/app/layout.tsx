@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Bookmark Manager",
-  description: "Private bookmarks with Google sign-in and real-time sync",
+  title: "Smart Bookmark",
+  description: "Save and organize links with Google sign-in and instant sync",
 };
 
 export default function RootLayout({
@@ -27,7 +27,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-zinc-50 font-sans text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
+      <body className="min-h-full bg-app-bg font-sans text-app-text">
         <div className="flex min-h-full flex-col">{children}</div>
       </body>
     </html>
