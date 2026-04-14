@@ -75,6 +75,9 @@ export default function BookmarksClient({ userId, userEmail }: Props) {
   const [search, setSearch] = useState("");
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [realtimeStatus, setRealtimeStatus] = useState<
+    "connecting" | "live" | "error"
+  >("connecting");
 
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string;
@@ -114,30 +117,51 @@ export default function BookmarksClient({ userId, userEmail }: Props) {
     [touchLastSynced],
   );
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoading(true);
+  const loadBookmarks = useCallback(
+    async ({ showLoading }: { showLoading: boolean } = { showLoading: true }) => {
+      if (showLoading) setLoading(true);
       setLoadError(null);
       const { data, error } = await supabase
         .from("bookmarks")
         .select("id,user_id,title,url,created_at")
+        .eq("user_id", userId)
         .order("created_at", { ascending: false });
-      if (cancelled) return;
       if (error) {
         setLoadError(error.message);
-        setBookmarks([]);
+        if (showLoading) {
+          setBookmarks([]);
+        }
       } else {
         setBookmarks(sortBookmarks((data ?? []) as Bookmark[]));
         touchLastSynced();
       }
-      setLoading(false);
+      if (showLoading) setLoading(false);
+    },
+    [supabase, touchLastSynced, userId],
+  );
+
+  useEffect(() => {
+    void loadBookmarks({ showLoading: true });
+  }, [loadBookmarks]);
+
+  useEffect(() => {
+    function resyncAfterTabChange() {
+      if (document.visibilityState === "visible") {
+        void loadBookmarks({ showLoading: false });
+      }
     }
-    void load();
+    function resyncAfterFocus() {
+      void loadBookmarks({ showLoading: false });
+    }
+    window.addEventListener("focus", resyncAfterFocus);
+    window.addEventListener("online", resyncAfterFocus);
+    document.addEventListener("visibilitychange", resyncAfterTabChange);
     return () => {
-      cancelled = true;
+      window.removeEventListener("focus", resyncAfterFocus);
+      window.removeEventListener("online", resyncAfterFocus);
+      document.removeEventListener("visibilitychange", resyncAfterTabChange);
     };
-  }, [supabase, touchLastSynced]);
+  }, [loadBookmarks]);
 
   useEffect(() => {
     const channelName = `bookmarks-realtime:${userId}:${Math.random().toString(36).slice(2, 10)}`;
@@ -149,8 +173,15 @@ export default function BookmarksClient({ userId, userEmail }: Props) {
           event: "*",
           schema: "public",
           table: "bookmarks",
+          filter: `user_id=eq.${userId}`,
         },
         (payload: RealtimePostgresChangesPayload<Bookmark>) => {
+          if (
+            (payload.eventType === "INSERT" || payload.eventType === "UPDATE") &&
+            payload.new?.user_id !== userId
+          ) {
+            return;
+          }
           if (payload.eventType === "INSERT" && payload.new) {
             mergeRow(payload.new as Bookmark);
           }
@@ -162,12 +193,27 @@ export default function BookmarksClient({ userId, userEmail }: Props) {
           }
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          setRealtimeStatus("live");
+          void loadBookmarks({ showLoading: false });
+          return;
+        }
+        if (
+          status === "CLOSED" ||
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT"
+        ) {
+          setRealtimeStatus("error");
+        } else {
+          setRealtimeStatus("connecting");
+        }
+      });
 
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [supabase, userId, mergeRow, removeById]);
+  }, [supabase, userId, mergeRow, removeById, loadBookmarks]);
 
   async function handleSignOut() {
     await supabase.auth.signOut();
@@ -294,12 +340,6 @@ export default function BookmarksClient({ userId, userEmail }: Props) {
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-app-muted" />
             </div>
             <div className="flex items-center justify-end gap-3">
-              <div
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white shadow-sm"
-                title={userEmail}
-              >
-                {initials(userEmail)}
-              </div>
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
@@ -331,7 +371,15 @@ export default function BookmarksClient({ userId, userEmail }: Props) {
                   ? formatShortTime(lastSyncedAt)
                   : "Live"
             }
-            hint={!loading && lastSyncedAt ? "Realtime channel active" : undefined}
+            hint={
+              !loading
+                ? realtimeStatus === "live"
+                  ? "Realtime channel active"
+                  : realtimeStatus === "connecting"
+                    ? "Connecting realtime..."
+                    : "Realtime disconnected"
+                : undefined
+            }
           />
         </section>
 

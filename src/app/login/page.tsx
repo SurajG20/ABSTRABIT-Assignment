@@ -13,25 +13,25 @@ export default async function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-gradient-to-br from-blue-50 via-slate-50 to-slate-100 lg:flex-row">
-      <aside className="relative hidden overflow-hidden lg:flex lg:w-[46%] lg:flex-col lg:justify-between lg:border-r lg:border-app-border lg:bg-app-card lg:p-12">
+    <div className="flex min-h-screen w-full flex-col bg-gradient-to-br from-blue-50 via-slate-50 to-slate-100 lg:flex-row">
+      <aside className="relative hidden overflow-hidden lg:flex lg:w-1/2 lg:flex-col lg:justify-between lg:border-r lg:border-app-border lg:bg-app-card lg:px-14 lg:py-12 xl:px-20">
         <div
           className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-blue-500/10 blur-3xl"
           aria-hidden
         />
-        <div className="relative">
+        <div className="relative max-w-xl">
           <p className="text-sm font-semibold tracking-tight text-blue-600">
             Smart Bookmark
           </p>
-          <h1 className="mt-4 max-w-md text-4xl font-semibold leading-tight tracking-tight text-app-text">
+          <h1 className="mt-5 max-w-lg text-4xl font-semibold leading-tight tracking-tight text-app-text xl:text-5xl">
             Save links beautifully.
           </h1>
-          <p className="mt-4 max-w-sm text-base leading-relaxed text-app-muted">
+          <p className="mt-5 max-w-md text-base leading-relaxed text-app-muted xl:text-lg">
             Access anywhere, stay organized, and keep every tab in sync in real
             time.
           </p>
         </div>
-        <ul className="relative mt-12 space-y-4 text-sm text-app-muted">
+        <ul className="relative mt-14 max-w-lg space-y-4 text-sm text-app-muted">
           <li className="flex items-center gap-3">
             <span className="flex size-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
               <CheckIcon className="size-4" />
@@ -56,7 +56,7 @@ export default async function LoginPage() {
         </p>
       </aside>
 
-      <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 sm:px-8">
+      <div className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-8 lg:px-12">
         <Suspense
           fallback={
             <div className="h-56 w-full max-w-md animate-pulse rounded-2xl bg-white/60 shadow-sm ring-1 ring-app-border" />

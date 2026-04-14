@@ -28,15 +28,15 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-app-border bg-app-card p-8 shadow-xl shadow-slate-200/50 ring-1 ring-slate-900/5">
+    <div className="w-full max-w-lg rounded-2xl border border-app-border bg-app-card px-8 py-9 shadow-xl shadow-slate-200/50 ring-1 ring-slate-900/5 sm:px-10 sm:py-10">
       <div className="space-y-2 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">
           Smart Bookmark
         </p>
-        <h1 className="text-2xl font-semibold tracking-tight text-app-text">
+        <h1 className="text-[2rem] font-semibold leading-tight tracking-tight text-app-text">
           Save and organize links
         </h1>
-        <p className="text-sm leading-relaxed text-app-muted">
+        <p className="mx-auto max-w-md text-sm leading-relaxed text-app-muted">
           Sign in with Google to sync bookmarks securely across your devices and
           browser tabs.
         </p>
@@ -45,7 +45,7 @@ export default function LoginForm() {
       {(error || message) && (
         <div
           role="alert"
-          className="mt-6 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="mt-7 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-800"
         >
           {error === "auth"
             ? "We could not complete sign-in. Please try again."
@@ -57,7 +57,7 @@ export default function LoginForm() {
         type="button"
         onClick={() => void signInWithGoogle()}
         disabled={pending}
-        className="mt-8 flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-app-border bg-white text-sm font-medium text-app-text shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-9 flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-app-border bg-white text-sm font-medium text-app-text shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {pending ? (
           <span className="inline-flex items-center gap-2 text-app-muted">
@@ -75,7 +75,7 @@ export default function LoginForm() {
         )}
       </button>
 
-      <p className="mt-6 text-center text-xs leading-relaxed text-app-muted">
+      <p className="mt-7 text-center text-xs leading-relaxed text-app-muted">
         By continuing, you agree to use this demo app under your Google account.
         Bookmarks are private to you.
       </p>
